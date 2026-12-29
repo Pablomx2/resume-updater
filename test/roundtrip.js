@@ -27,10 +27,11 @@ function extract(name){
 
 /* Everything the data path touches, evaluated in one scope with a stub for the
    handful of browser objects buildExport reaches for. */
-const NAMES = ["esc","dec","hex2rgb","rgb2hex","mix","luma","palette","PRESETS","THEME0","HEX",
-               "normalize","sheetHTML","sheetRules","parseLiteral","extractResume","extractLogo","buildExport",
+const NAMES = ["PAPERS","paperMetrics","esc","dec","hex2rgb","rgb2hex","mix","luma","contrast","palette","PRESETS","THEME0","HEX",
+               "normalize","sheetHTML","sheetRules","wrapLines","parseLiteral","extractResume","extractLogo","buildExport",
                "bigrams","similarity","sectionKind","KIND_QIDS","hitKind","rankHits","LIST_TPL","infoboxList",
-               "parseInfobox","CORP","creditOptions","houseStyle","formatOption","SURE_MARGIN","isConfident"];
+               "parseInfobox","CORP","creditOptions","houseStyle","formatOption","SURE_MARGIN","isConfident",
+               "creditKey","parseCreditLines"];
 const PRELUDE = `
   const PAGE_W=816, PAGE_H=1056, PAD_X=48, PAD_Y=40;
   const TOTAL = PAGE_W - PAD_X*2;
@@ -69,7 +70,8 @@ const FIXTURE = {
     {name:"ALL HIDDEN", credits:[{p:"Old Spot", r:"Utility", c:"Someone", off:true}]},
     {name:"TELEVISION", credits:[{p:"Salt & <Pepper>", r:"Mixer", c:"Meridian TV"}]}],
   theme:{preset:"slate", paper:"#f4f6f7", ink:"#15181c", accent:"#35657f", keyline:1.5, dividers:true},
-  opts:{autoFit:true, autoCols:true, target:8.6}
+  opts:{autoFit:false, autoCols:false, target:8.6, density:0.85, c1:38, c2:18, c3:44, paper:"a4"},
+  views:[{name:"Narrative", role:"Production Sound Mixer", off:["television|salt & <pepper>|mixer"]}]
 };
 
 console.log("\nnormalize");
@@ -115,8 +117,56 @@ console.log("\nexport → import");
   eq("the contact line survives", back.contact, scope.normalize(FIXTURE).contact);
   eq("the name survives", [back.name, back.company, back.role],
      [FIXTURE.name, FIXTURE.company, FIXTURE.role]);
+  eq("manual opts survive (density, columns, paper)", [back.opts.autoFit, back.opts.autoCols, back.opts.density, back.opts.c1, back.opts.c2, back.opts.c3, back.opts.paper],
+     [false, false, 0.85, 38, 18, 44, "a4"]);
+  eq("saved views survive", back.views, FIXTURE.views);
+  ok("exports A4 page dimensions when paper is a4",
+     file.includes("width:794px;height:1123px") && file.includes("@page{size:210mm 297mm;margin:0}"));
   ok("the hidden credit is in the data but not the markup",
      file.includes("Hidden Entry") && !scope.sheetHTML(back).includes("Hidden Entry"));
+}
+
+console.log("\nsafe links, contrast, word-wrap, and bulk paste");
+{
+  const h = scope.sheetHTML(scope.normalize({
+    contact:[
+      {text:"pablo@example.com"},
+      {text:"pablomenaa.com"},
+      {text:"Los Angeles, CA"},
+      {text:"Click", link:"javascript:alert(1)"},
+      {text:"Site", link:"example.org/work"}
+    ],
+    sections:[]
+  }));
+  ok("auto-links bare email in text", h.includes('href="mailto:pablo@example.com"'));
+  ok("auto-links bare domain in text", h.includes('href="https://pablomenaa.com"'));
+  ok("does not link plain location text", h.includes("<div>Los Angeles, CA</div>"));
+  ok("blocks javascript: URLs", !h.includes("javascript:"));
+  ok("prefixes bare domain in link field", h.includes('href="https://example.org/work"'));
+
+  ok("parses relaxed object literal with comments and escapes",
+     scope.parseLiteral("/* note */ {name:'O\\'Brien', // hi\n ok:true, n:-3.5, a:[1,2,],}").name === "O'Brien");
+  ok("strips __proto__ keys in parseLiteral",
+     !Object.prototype.hasOwnProperty.call(scope.parseLiteral('{"__proto__": {"polluted": true}, name: "ok"}'), "__proto__"));
+
+  ok("WCAG contrast black on white is 21:1", Math.round(scope.contrast("#ffffff", "#000000")) === 21);
+  ok("WCAG contrast detects low-contrast pair", scope.contrast("#faf9f5", "#d8d4c9") < 2);
+
+  /* word-boundary wrapping: two words of 60px + 5px space = 125px > 100px => 2 lines */
+  eq("wraps at word boundary instead of character width", scope.wrapLines([60, 60], 5, 100), 2);
+  eq("fits on one line when words + space fit", scope.wrapLines([45, 45], 5, 100), 1);
+
+  const pasted = scope.parseCreditLines(
+    "The Bear\tProduction Sound Mixer\tFX Productions / C. Storer\n" +
+    "Past Lives | Boom Operator | A24 / Celine Song\n" +
+    "Short Film Only",
+    "Sound Mixer"
+  );
+  eq("parses tab, pipe, and single-title lines", pasted.map(x => [x.p, x.r, x.c]), [
+    ["The Bear", "Production Sound Mixer", "FX Productions / C. Storer"],
+    ["Past Lives", "Boom Operator", "A24 / Celine Song"],
+    ["Short Film Only", "Sound Mixer", ""]
+  ]);
 }
 
 console.log("\nimporting someone else's file");

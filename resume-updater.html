@@ -92,6 +92,27 @@ input{font:inherit;color:inherit}
 .chk{display:flex;align-items:center;gap:5px;cursor:pointer}
 .darkwarn{display:none;margin:7px 0 0;font-size:11px;color:var(--warn);line-height:1.45}
 .darkwarn.show{display:block}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(16px);z-index:60;
+  display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--paper);
+  padding:8px 14px;border-radius:8px;font-size:12px;box-shadow:0 8px 26px rgba(0,0,0,.28);
+  opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
+.toast.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}
+.toast button{border:1px solid #6b685f;background:transparent;color:var(--paper);border-radius:5px;padding:3px 9px;font-size:11.5px;font-weight:700}
+.toast button:hover{background:#2e2d29}
+.viewbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px}
+.viewbar select{border:1px solid var(--line);border-radius:5px;padding:5px 8px;background:#fff;font-size:12px;color:var(--ink);min-width:130px}
+dialog.modal{border:1px solid var(--line);border-radius:10px;padding:0;max-width:540px;width:calc(100% - 28px);
+  background:var(--panel);color:var(--body);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+dialog.modal::backdrop{background:rgba(20,20,15,.48)}
+dialog.modal header{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid var(--line)}
+dialog.modal header h3{margin:0;font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--ink)}
+dialog.modal .mbody{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+dialog.modal textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:6px;padding:8px;
+  font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+dialog.modal footer{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.sec.drop-into{box-shadow:inset 0 0 0 2px var(--ink)}
+.sec-actions{display:flex;gap:6px;margin-top:6px}
+.sec-actions .addrow{margin-top:0}
 
 .logorow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:5px}
 .logoprev{display:flex;align-items:center;justify-content:center;height:30px;min-width:74px;padding:0 9px;
@@ -302,6 +323,7 @@ input{font:inherit;color:inherit}
 .cnote::before{font-weight:700;margin-right:5px}
 .cnote.filled::before{content:"✓";color:var(--ok)}
 .cnote.offer::before{content:"→";color:var(--ok)}
+.cnote.loading::before{content:"…";color:var(--faint)}
 .cnote.unsure::before,.cnote.none::before{content:"?";color:var(--warn)}
 .cnote .lnk{border:none;background:none;padding:0;font-size:inherit;color:var(--ink);text-decoration:underline;cursor:pointer}
 .cnote a{color:var(--ink)}
@@ -316,7 +338,7 @@ input{font:inherit;color:inherit}
 @page{size:8.5in 11in;margin:0}
 @media print{
   body{background:#fff}
-  .topbar,.mtabs,.left,.editor,.pvbar,.advisor,.hint,.pane>h2,.suggest{display:none!important}
+  .topbar,.mtabs,.left,.editor,.pvbar,.advisor,.hint,.pane>h2,.suggest,.toast,dialog{display:none!important}
   .app{display:block;padding:0;gap:0}
   .right{position:static!important;gap:0;max-height:none;
     height:auto!important;overflow:visible!important;visibility:visible!important}
@@ -330,6 +352,7 @@ input{font:inherit;color:inherit}
   .colgrab{display:none!important}
 }
 </style>
+<style id="print-page-size">@page{size:8.5in 11in;margin:0}</style>
 </head>
 <body>
 
@@ -337,6 +360,8 @@ input{font:inherit;color:inherit}
   <h1>Resume Updater</h1>
   <span class="sub" id="subtitle"></span>
   <div class="tbtns">
+    <button class="btn" id="b-undo" title="Undo (⌘Z / Ctrl+Z)" disabled>↶</button>
+    <button class="btn" id="b-redo" title="Redo (⇧⌘Z / Ctrl+Y)" disabled>↷</button>
     <button class="btn" id="b-import"><span class="lf">Import HTML…</span><span class="ls">Import</span></button>
     <button class="btn" id="b-clear">Clear</button>
     <button class="btn" id="b-export"><span class="lf">Export HTML</span><span class="ls">Export</span></button>
@@ -370,8 +395,8 @@ input{font:inherit;color:inherit}
         <div class="logoprev" id="logo-prev"></div>
         <button class="mini" id="b-logo">Upload…</button>
         <button class="mini" id="b-logo-clear">Remove</button>
-        <span class="logohint">Sits top-right, 15px tall. PNG, JPG or SVG — a wide
-          transparent PNG works best. Imported resumes bring their own.</span>
+        <span class="logohint">Sits top-right, 15px tall. PNG, JPG, WebP or SVG — large
+          raster images are resized automatically. Imported resumes bring their own.</span>
       </div>
       <input type="file" id="logofile" accept="image/*" hidden>
 
@@ -384,10 +409,23 @@ input{font:inherit;color:inherit}
         <span class="seg" id="t-keyline">
           <button data-v="0.75">Hairline</button><button data-v="1.5">Rule</button><button data-v="3">Bold</button>
         </span>
+        <span class="seg" id="t-paper-size" title="Page size">
+          <button data-v="letter" class="on">US Letter</button><button data-v="a4">A4</button>
+        </span>
         <label class="chk"><input type="checkbox" id="t-div"> Dividers</label>
       </div>
       <p class="darkwarn" id="t-darkwarn">Dark paper only reaches the page if you tick
         <b>Background graphics</b> in the print dialog.</p>
+      <p class="darkwarn" id="t-contrastwarn"></p>
+
+      <div style="margin-top:14px">
+        <div class="fld"><label>Saved views</label></div>
+        <div class="viewbar">
+          <select id="v-select" aria-label="Saved views"><option value="">All / Current</option></select>
+          <button class="mini" id="v-save" type="button">Save view…</button>
+          <button class="mini" id="v-del" type="button" disabled>Delete</button>
+        </div>
+      </div>
 
       <div style="margin-top:14px">
         <div class="fld"><label>Contact line</label></div>
@@ -397,7 +435,10 @@ input{font:inherit;color:inherit}
       <div style="margin-top:16px">
         <div class="fld"><label>Sections &amp; credits</label></div>
         <div id="ed-sections" style="margin-top:6px"></div>
-        <button class="addrow" id="add-section">+ Add section</button>
+        <div class="sec-actions">
+          <button class="addrow" id="add-section">+ Add section</button>
+          <button class="addrow" id="b-paste" type="button">Paste credit list…</button>
+        </div>
       </div>
     </div>
     </section>
@@ -442,6 +483,36 @@ input{font:inherit;color:inherit}
   </section>
 </div>
 
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span id="toast-msg"></span>
+  <button type="button" id="toast-undo">Undo</button>
+</div>
+
+<dialog class="modal" id="paste-dlg">
+  <header>
+    <h3>Paste credit list</h3>
+    <button type="button" class="ico" id="paste-close" aria-label="Close">✕</button>
+  </header>
+  <div class="mbody">
+    <div style="font-size:12px;color:var(--soft);line-height:1.45">
+      One credit per line. Separate columns with tabs, <code>|</code>, or <code> — </code>
+      (e.g. <code>Project | Position | Company / Director</code>). Plain titles use your Role.
+    </div>
+    <div class="fld">
+      <label for="paste-sec">Add to section</label>
+      <select class="in" id="paste-sec"></select>
+    </div>
+    <textarea id="paste-text" placeholder="The Bear&#9;Production Sound Mixer&#9;FX Productions / Christopher Storer&#10;Past Lives | Production Sound Mixer | A24 / Celine Song"></textarea>
+  </div>
+  <footer>
+    <span id="paste-count" style="font-size:11.5px;color:var(--soft)">0 credits detected</span>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="mini" id="paste-cancel">Cancel</button>
+      <button type="button" class="mini" id="paste-ok" style="background:var(--ink);color:var(--paper);border-color:var(--ink);font-weight:700">Add credits</button>
+    </div>
+  </footer>
+</dialog>
+
 <script>
 "use strict";
 /* The app ships with no resume and no logo in it. Both are filled in by Import HTML,
@@ -454,6 +525,40 @@ const SEED = {
   "sections": []
 };
 const BLANK_SECTIONS = ["FEATURE FILMS","TELEVISION","COMMERCIAL","MUSIC VIDEOS","DIGITAL MEDIA","SHORT FILMS"];
+const PAPERS = {
+  letter: {w:816, h:1056, css:"8.5in 11in", label:"US Letter"},
+  a4:     {w:794, h:1123, css:"210mm 297mm", label:"A4"}
+};
+const SAMPLE_RESUME = {
+  name:"ALEX RIVERA", company:"FIELDLINE SOUND LLC", role:"Production Sound Mixer", union:"695",
+  contact:[{text:"alex@fieldlinesound.example", link:"mailto:alex@fieldlinesound.example"},
+           {text:"+1 310 555 0148"}, {text:"fieldlinesound.example", link:"https://fieldlinesound.example"},
+           {text:"Los Angeles, CA"}],
+  sections:[
+    {name:"FEATURE FILMS", credits:[
+      {p:"Low Tide in August", r:"Production Sound Mixer", c:"Northlight Pictures / M. Chen / D. Morales", pin:true},
+      {p:"The Glass Ferry", r:"Production Sound Mixer", c:"Ember Media / R. Patel / S. Okafor"},
+      {p:"Nightjar", r:"Production Sound Mixer", c:"Silverline Films / K. Sato"},
+      {p:"Salt & Pepper", r:"Production Sound Mixer", c:"Meridian Pictures / J. Alvarez"},
+      {p:"Static Over Mojave", r:"Boom Operator", c:"Red Rock Cinema / L. Brooks"},
+      {p:"Winter Freight", r:"Production Sound Mixer", c:"Northlight Pictures / A. Novak"}]},
+    {name:"TELEVISION", credits:[
+      {p:"Harbor Precinct (S2)", r:"Production Sound Mixer", c:"Pacific Studios / E. Vance", pin:true},
+      {p:"Third Shift", r:"Production Sound Mixer", c:"Meridian TV / C. Reyes"},
+      {p:"The Long Detour", r:"Production Sound Mixer", c:"Northlight Pictures / T. Grant"},
+      {p:"Signal Hill", r:"Utility Sound", c:"Pacific Studios / M. Lin"}]},
+    {name:"COMMERCIAL", credits:[
+      {p:"Apex Motors — Dawn Run", r:"Production Sound Mixer", c:"Framehouse / B. Carter"},
+      {p:"Veloce Espresso", r:"Production Sound Mixer", c:"Framehouse / N. Park"},
+      {p:"Solstice Audio", r:"Production Sound Mixer", c:"Framehouse / B. Carter"},
+      {p:"Pacific Rail", r:"Production Sound Mixer", c:"Coastline Prod."}]},
+    {name:"SHORT FILMS", credits:[
+      {p:"Paper Lanterns", r:"Production Sound Mixer", c:"Cinderblock / H. Kim"},
+      {p:"Two Minutes to Noon", r:"Production Sound Mixer", c:"Independent / P. Ortiz"}]}
+  ],
+  theme:{preset:"classic", paper:"#faf9f5", ink:"#14140f", accent:"#14140f", keyline:1.5, dividers:true},
+  opts:{autoFit:true, autoCols:true, target:8.6, paper:"letter"}
+};
 
 /* Three colours and two structural switches per look. Everything else in the
    palette is derived from paper and text, so any custom pair stays coherent. */
@@ -471,6 +576,12 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const PAGE_W=816, PAGE_H=1056, PAD_X=48, PAD_Y=40;
 const TOTAL = PAGE_W - PAD_X*2;      /* 720px of usable width  */
 const AVAIL = PAGE_H - PAD_Y*2;      /* 976px of usable height */
+function paperMetrics(kind){
+  const k = kind || (typeof S !== "undefined" && S && S.opts && S.opts.paper) || "letter";
+  const p = PAPERS[k] || PAPERS.letter;
+  return {key:k in PAPERS ? k : "letter", w:p.w, h:p.h, css:p.css, label:p.label,
+          total:p.w - PAD_X*2, avail:p.h - PAD_Y*2};
+}
 const BASE  = {fs:9.2, lh:12.5, secfs:8.6, secmt:8, legmt:14};
 const GUT   = 10;                    /* column gutter, px */
 const SLACK = 3;                     /* breathing room so a measured-exact fit still fits */
@@ -516,6 +627,10 @@ const rgb2hex = a => "#" + a.map(v =>
 const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b);
   return rgb2hex(A.map((v,i) => v + (B[i] - v) * t)); };
 const luma = h => { const [r,g,b] = hex2rgb(h); return (0.2126*r + 0.7152*g + 0.0722*b) / 255; };
+function contrast(a, b){
+  const L1 = luma(a), L2 = luma(b);
+  return (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+}
 
 /* The mix ratios reproduce the original ink ramp almost exactly, and hold up
    just as well when the paper is darker than the text. */
@@ -561,8 +676,24 @@ function normalize(d){
       keyline:  [0.75, 1.5, 3].indexOf(+t.keyline) < 0 ? THEME0.keyline : +t.keyline,
       dividers: t.dividers === undefined ? THEME0.dividers : !!t.dividers
     }))(d.theme || {}),
-    opts: Object.assign({autoFit:true, autoCols:true, marks:false, density:1,
-                         c1:34, c2:19, c3:47, target:8.6}, d.opts||{})
+    opts: (o => {
+      const n = (v, d, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
+      return {
+        autoFit:  o.autoFit  === undefined ? true : !!o.autoFit,
+        autoCols: o.autoCols === undefined ? true : !!o.autoCols,
+        marks:    !!o.marks,
+        density:  n(o.density, 1, 0.5, 1.5),
+        c1:       n(o.c1, 34, 8, 80),
+        c2:       n(o.c2, 19, 6, 50),
+        c3:       n(o.c3, 47, 10, 82),
+        target:   n(o.target, 8.6, 6, 12),
+        paper:    o.paper === "a4" ? "a4" : "letter"
+      };
+    })(d.opts || {}),
+    views: Array.isArray(d.views) ? d.views
+      .filter(v => v && typeof v.name === "string" && v.name.trim())
+      .map(v => ({name:dec(v.name).trim(), role:typeof v.role === "string" ? dec(v.role) : "",
+                  off:Array.isArray(v.off) ? v.off.map(String) : []})) : []
   };
   return out;
 }
@@ -590,6 +721,54 @@ const visible = () => S.sections.flatMap(s => s.credits.filter(c => !c.off));
 const totalCredits = () => S.sections.reduce((a,s) => a + s.credits.length, 0);
 const isEmpty = () => !S.name && !S.company && !S.role && !S.union && !S.contact.length && !totalCredits();
 
+/* ---------- undo / redo history ---------- */
+const undoStack = [], redoStack = [], HIST_MAX = 50;
+let toastT = 0;
+function syncHistoryBtns(){
+  const u = $("#b-undo"), r = $("#b-redo");
+  if (u) u.disabled = !undoStack.length;
+  if (r) r.disabled = !redoStack.length;
+}
+function pushHistory(){
+  const snap = JSON.stringify(S);
+  if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
+  undoStack.push(snap);
+  if (undoStack.length > HIST_MAX) undoStack.shift();
+  redoStack.length = 0;
+  syncHistoryBtns();
+}
+function restoreSnap(snap){
+  S = normalize(JSON.parse(snap));
+  syncOpts(); renderEditor(); layout();
+  syncHistoryBtns();
+}
+function undo(){
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(S));
+  restoreSnap(undoStack.pop());
+  hideToast();
+}
+function redo(){
+  if (!redoStack.length) return;
+  undoStack.push(JSON.stringify(S));
+  restoreSnap(redoStack.pop());
+  hideToast();
+}
+function showToast(msg, canUndo){
+  const t = $("#toast");
+  if (!t) return;
+  $("#toast-msg").textContent = msg;
+  $("#toast-undo").style.display = canUndo ? "" : "none";
+  t.classList.add("show");
+  clearTimeout(toastT);
+  toastT = setTimeout(hideToast, 5000);
+}
+function hideToast(){
+  const t = $("#toast");
+  if (t) t.classList.remove("show");
+  clearTimeout(toastT);
+}
+
 /* =========================================================
    PAGE RENDERING
    ========================================================= */
@@ -602,11 +781,22 @@ const page = $("#page");
 function sheetHTML(d){
   const esc = t => String(t==null?"":t).replace(/[&<>"]/g,
     c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-  /* a bare phone number typed into the contact line should dial out on tap,
-     same as a manually-set tel:/mailto: link — no extra step for the user */
   const isPhone = t => /^[+]?[\d\s().-]{7,}$/.test(t) && (t.match(/\d/g)||[]).length >= 7;
+  const isEmail = t => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(t);
+  /* auto-link phones, emails, and bare domains while blocking unsafe schemes */
+  const safeHref = raw => {
+    const s = String(raw||"").trim();
+    if (!s) return "";
+    if (/^(?:https?:|mailto:|tel:)/i.test(s)) return s;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return "";
+    if (isEmail(s)) return "mailto:" + s;
+    if (isPhone(s)) return "tel:" + s.replace(/[\s().-]/g, "");
+    if (/^[\w-]+(\.[\w-]+)+([/?#].*)?$/.test(s)) return "https://" + s;
+    return "";
+  };
   const contact = (d.contact||[]).map(c => {
-    const link = c.link || (isPhone(c.text) ? "tel:"+c.text.replace(/[\s().-]/g,"") : "");
+    const rawLink = String(c.link||"").trim();
+    const link = rawLink ? safeHref(rawLink) : safeHref(c.text);
     return "<div>" + (link ? '<a href="'+esc(link)+'">'+esc(c.text)+"</a>" : esc(c.text)) + "</div>";
   }).join("");
   const cols = '<colgroup><col style="width:var(--c1)"><col style="width:var(--c2)"><col style="width:var(--c3)"></colgroup>';
@@ -649,32 +839,69 @@ function sheetRules(){
 const mctx = document.createElement("canvas").getContext("2d");
 const FONT = (w, fs) => w + " " + fs + "px 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
+/* Word-boundary line count using pre-measured word widths (falls back to
+   character-splitting only when a single unbreakable token exceeds maxW). */
+function wrapLines(words, spaceW, maxW){
+  if (!words.length) return 1;
+  let lines = 1, lineW = 0;
+  for (let i = 0; i < words.length; i++){
+    const w = words[i];
+    if (lineW === 0){
+      if (w <= maxW) lineW = w;
+      else { lines += Math.ceil(w / maxW) - 1; lineW = w % maxW || maxW; }
+    } else if (lineW + spaceW + w <= maxW){
+      lineW += spaceW + w;
+    } else {
+      lines++;
+      if (w <= maxW) lineW = w;
+      else { lines += Math.ceil(w / maxW) - 1; lineW = w % maxW || maxW; }
+    }
+  }
+  return lines;
+}
+
+function measureWords(text, ctx){
+  const s = String(text||"").trim();
+  if (!s) return {total:0, words:[]};
+  const parts = s.split(/\s+/);
+  return {total:ctx.measureText(s).width, words:parts.map(p => ctx.measureText(p).width)};
+}
+
 function computeCols(fs){
+  const totalW = paperMetrics().total;
   const rows = visible();
-  if (!rows.length) return {c1:TOTAL*.34, c2:TOTAL*.19, c3:TOTAL*.47, lines:0};
-  mctx.font = FONT(700, fs); const w1 = rows.map(r => mctx.measureText(r.p).width);
+  if (!rows.length) return {c1:totalW*.34, c2:totalW*.19, c3:totalW*.47, lines:0};
+  mctx.font = FONT(700, fs);
+  const sp1 = mctx.measureText(" ").width;
+  const p1 = rows.map(r => measureWords(r.p, mctx));
+  const w1 = p1.map(x => x.total);
   mctx.font = FONT(400, fs);
-  const w2 = rows.map(r => mctx.measureText(r.r).width);
-  const w3 = rows.map(r => mctx.measureText(r.c).width);
+  const sp2 = mctx.measureText(" ").width;
+  const p2 = rows.map(r => measureWords(r.r, mctx));
+  const p3 = rows.map(r => measureWords(r.c, mctx));
+  const w2 = p2.map(x => x.total), w3 = p3.map(x => x.total);
   mctx.font = FONT(700, 7.2);
   const legend = Math.max(mctx.measureText("PROJECT").width, 40);
   const m1 = Math.max.apply(null, w1), m2 = Math.max.apply(null, w2), m3 = Math.max.apply(null, w3);
 
   /* the position column is sized to its longest entry, so it needs a little slack —
      sized to exactly the measured width, sub-pixel rounding tips it into wrapping */
-  const c2min = Math.min(Math.max(m2, 46) + GUT + SLACK, TOTAL * 0.24);
+  const c2min = Math.min(Math.max(m2, 46) + GUT + SLACK, totalW * 0.24);
 
-  /* Balance c1/c3 for a fixed c2: minimise wrapped lines first, then tie-break on
-     leaving comparable breathing room between the two text columns. */
+  /* Balance c1/c3 for a fixed c2: minimise word-wrapped lines first, then tie-break
+     on leaving comparable breathing room between the two text columns. */
   function balance(c2){
-    const a2 = c2 - GUT, R = TOTAL - c2;
+    const a2 = c2 - GUT, R = totalW - c2;
     let best = null;
     for (let c1 = Math.round(R*0.28); c1 <= Math.round(R*0.72); c1 += 2){
       const a1 = c1 - GUT, a3 = R - c1;
       if (a1 < legend + 20 || a3 < 90) continue;
       let lines = 0;
       for (let i = 0; i < rows.length; i++){
-        lines += Math.max(Math.ceil(w1[i]/a1) || 1, Math.ceil(w2[i]/a2) || 1, Math.ceil(w3[i]/a3) || 1);
+        lines += Math.max(
+          wrapLines(p1[i].words, sp1, a1),
+          wrapLines(p2[i].words, sp2, a2),
+          wrapLines(p3[i].words, sp2, a3));
       }
       const bal = Math.abs(m1/a1 - m3/a3);
       if (!best || lines < best.lines || (lines === best.lines && bal < best.bal))
@@ -684,21 +911,16 @@ function computeCols(fs){
   }
 
   let c2 = c2min, best = balance(c2);
-  /* c2 above was sized to its own content alone, so once c1 and c3 split whatever's
-     left over between them it ends up far tighter than either — the row reads as
-     cramped in the middle, loose at both ends. Give c2 the same fill ratio c1/c3
-     settled on (still capped, so one long outlier position can't hog the row) and
-     re-balance c1/c3 against the smaller remainder. */
   if (best){
-    const a1 = best.c1 - GUT, a3 = (TOTAL - c2) - best.c1;
+    const a1 = best.c1 - GUT, a3 = (totalW - c2) - best.c1;
     const fill = (m1/a1 + m3/a3) / 2;
-    const fair = Math.min(Math.max(m2, 46) / fill + GUT, TOTAL * 0.24);
+    const fair = Math.min(Math.max(m2, 46) / fill + GUT, totalW * 0.24);
     if (fair > c2 + 0.5){
       const rebalanced = balance(fair);
       if (rebalanced){ c2 = fair; best = rebalanced; }
     }
   }
-  const R = TOTAL - c2;
+  const R = totalW - c2;
   if (!best) return {c1:R*0.42, c2:c2, c3:R*0.58, lines:rows.length};
   return {c1:best.c1, c2:c2, c3:R - best.c1, lines:best.lines};
 }
@@ -723,21 +945,23 @@ function applyCols(c){
   page.style.setProperty("--c3", c.c3.toFixed(1)+"px");
 }
 function manualCols(){
-  return {c1:TOTAL*S.opts.c1/100, c2:TOTAL*S.opts.c2/100, c3:TOTAL*S.opts.c3/100};
+  const totalW = paperMetrics().total;
+  return {c1:totalW*S.opts.c1/100, c2:totalW*S.opts.c2/100, c3:totalW*S.opts.c3/100};
 }
 const sheetH = () => document.getElementById("sheet").scrollHeight;
 
 /* Largest density (capped at the design size) that fits, for a fixed column set.
    Columns are held still so the search stays monotonic. Returns null if nothing fits. */
 function fitFixed(cols){
+  const availH = paperMetrics().avail;
   applyCols(cols);
   let lo = 0.55, hi = 1.0;
-  applyDensity(hi); if (sheetH() <= AVAIL + 0.5) return hi;
-  applyDensity(lo); if (sheetH() >  AVAIL + 0.5) return null;
+  applyDensity(hi); if (sheetH() <= availH + 0.5) return hi;
+  applyDensity(lo); if (sheetH() >  availH + 0.5) return null;
   for (let i = 0; i < 20; i++){
     const mid = (lo + hi) / 2;
     applyDensity(mid);
-    if (sheetH() <= AVAIL + 0.5) lo = mid; else hi = mid;
+    if (sheetH() <= availH + 0.5) lo = mid; else hi = mid;
   }
   applyDensity(lo);
   return lo;
@@ -747,11 +971,12 @@ function fitFixed(cols){
    Pass 1 sizes the columns for the design text size; if that has to shrink,
    pass 2 re-sizes them for the smaller text and keeps whichever wins. */
 function solve(){
+  const availH = paperMetrics().avail;
   const rank = d => (d == null ? -1 : d);
   if (!S.opts.autoCols){
     const c = manualCols();
     if (!S.opts.autoFit){ applyCols(c); applyDensity(S.opts.density);
-      return {d:S.opts.density, fits:sheetH() <= AVAIL + 0.5}; }
+      return {d:S.opts.density, fits:sheetH() <= availH + 0.5}; }
     const d = fitFixed(c);
     if (d == null) applyDensity(0.55);
     return {d:(d == null ? 0.55 : d), fits:d != null};
@@ -760,7 +985,7 @@ function solve(){
     /* size columns for the text size actually in force, not the design one */
     applyCols(computeCols(BASE.fs * S.opts.density));
     applyDensity(S.opts.density);
-    return {d:S.opts.density, fits:sheetH() <= AVAIL + 0.5};
+    return {d:S.opts.density, fits:sheetH() <= availH + 0.5};
   }
   const cA = computeCols(BASE.fs);
   const dA = fitFixed(cA);
@@ -781,6 +1006,11 @@ function solve(){
    hundred credits that was ~80ms of work per keystroke on a desktop, and several
    times that on a phone. So the two are separable — see layoutSoon(). */
 function renderSheet(){
+  const pm = paperMetrics();
+  page.style.width = pm.w + "px";
+  page.style.height = pm.h + "px";
+  const ps = $("#print-page-size");
+  if (ps) ps.textContent = "@page{size:" + pm.css + ";margin:0}";
   page.innerHTML = sheetHTML(S);
   applyTheme();                 /* before measuring — the keyline weight moves the text */
 }
@@ -816,9 +1046,10 @@ function layout(){
   });
   if (S.opts.marks && !fits){
     /* mark the rows that fall below the page edge */
+    const availH = paperMetrics().avail;
     const top = document.getElementById("sheet").getBoundingClientRect().top;
     page.querySelectorAll("tr[data-k]").forEach(tr => {
-      if (tr.getBoundingClientRect().bottom - top > AVAIL) tr.classList.add("over");
+      if (tr.getBoundingClientRect().bottom - top > availH) tr.classList.add("over");
     });
   }
   /* an uploaded logo is worth showing even before there is a resume around it */
@@ -834,14 +1065,16 @@ function showSize(fs){
   $("#o-size").value = Math.min(12, Math.max(5, fs)).toFixed(1);
 }
 function showCols(c){
+  const totalW = paperMetrics().total;
   $("#o-cw").textContent = c
-    ? [c.c1, c.c2, c.c3].map(v => Math.round(v / TOTAL * 100) + "%").join(" / ") : "—";
+    ? [c.c1, c.c2, c.c3].map(v => Math.round(v / totalW * 100) + "%").join(" / ") : "—";
 }
 
 /* Rows that must go to reach a target text size (columns held still). */
 function rowsToCut(targetFs, d0){
+  const availH = paperMetrics().avail;
   const m = applyDensity(targetFs / BASE.fs);
-  const over = sheetH() - AVAIL;
+  const over = sheetH() - availH;
   const out = {n: over > 0 ? Math.ceil(over / m.lh) : 0,
                spare: over < 0 ? Math.floor(-over / m.lh) : 0};
   applyDensity(d0);
@@ -895,7 +1128,7 @@ function advise(st){
   }
   $("#a-summary").innerHTML = summary;
 
-  const fillPct = Math.round(st.h / AVAIL * 100);
+  const fillPct = Math.round(st.h / paperMetrics().avail * 100);
   $("#a-bars").innerHTML =
     "<span>credits <b>"+vis+"</b>"+(all!==vis?" of "+all:"")+"</span>" +
     "<span>sections <b>"+S.sections.filter(s=>s.credits.some(c=>!c.off)).length+"</b></span>" +
@@ -991,7 +1224,7 @@ function renderCandidates(needN, wrapped){
     host.append(el("div", {class:"cand"}, [
       el("span", {class:"nm", title:x.c.p + " — " + x.c.c}, [x.c.p]),
       el("span", {class:"why"}, [x.why.join(", ")]),
-      el("button", {onclick:() => { x.c.off = true; renderEditor(); layout(); }}, ["Hide"])
+      el("button", {onclick:() => { pushHistory(); x.c.off = true; renderEditor(); layout(); showToast("Hid “" + (x.c.p || "credit") + "”", true); }}, ["Hide"])
     ]));
   });
 }
@@ -1377,10 +1610,17 @@ async function autoSuggest(c){
   if (!r || !title || !ours()){ pending.delete(c); if (notes.has(c)) setNote(c, null); return; }
   const ticket = {};
   pending.set(c, ticket);
+  setNote(c, {type:"loading", title:title});
   let res;
   try { res = await lookupCredit(title, sectionKind(r.s.name)); }
-  catch (e){ return; }            /* offline or throttled: say nothing, change nothing */
-  if (pending.get(c) !== ticket || c.p.trim() !== title || !ours()) return;
+  catch (e){
+    if (pending.get(c) === ticket){ pending.delete(c); setNote(c, null); }
+    return;                       /* offline or throttled: say nothing, change nothing */
+  }
+  if (pending.get(c) !== ticket || c.p.trim() !== title || !ours()){
+    if (notes.get(c) && notes.get(c).type === "loading") setNote(c, null);
+    return;
+  }
   pending.delete(c);
   const hit = res.hits[0];
   if (res.sure){
@@ -1415,7 +1655,8 @@ function renderNote(c){
   const box = el("div", {class:"cnote " + n.type, role:"status"});
   box.append(el("button", {type:"button", class:"lnk x", title:"Dismiss", "aria-label":"Dismiss",
     onclick:() => setNote(c, null)}, ["×"]));
-  if (n.type === "filled") box.append("Filled in from Wikipedia — " + what + ". ",
+  if (n.type === "loading") box.append("Looking up “" + n.title + "”…");
+  else if (n.type === "filled") box.append("Filled in from Wikipedia — " + what + ". ",
     act("Undo", () => { writeCompany(c, ""); filledBy.delete(c); setNote(c, null); co().focus(); }),
     " · ", more("Other options"));
   else if (n.type === "offer") box.append("Found " + what + ": " + n.line + " — ",
@@ -1454,10 +1695,15 @@ let dragSrc = null;
 /* The one place a credit changes position. Both the native drag and the touch
    drag land here, so the index arithmetic only exists once. */
 function moveCredit(src, si, ci, after){
+  pushHistory();
   const moved = S.sections[src.si].credits.splice(src.ci, 1)[0];
-  let idx = ci + (after ? 1 : 0);
-  if (src.si === si && src.ci < ci) idx--;
-  S.sections[si].credits.splice(idx, 0, moved);
+  if (ci < 0 || !S.sections[si].credits.length){
+    S.sections[si].credits.push(moved);
+  } else {
+    let idx = ci + (after ? 1 : 0);
+    if (src.si === si && src.ci < ci) idx--;
+    S.sections[si].credits.splice(idx, 0, moved);
+  }
   renderEditor(); layout();
 }
 
@@ -1466,12 +1712,14 @@ function moveCredit(src, si, ci, after){
 function startTouchDrag(row, si, ci, ev){
   ev.preventDefault();
   const src = {si:si, ci:ci};
-  let target = null, after = false;
+  let target = null, targetSec = null, after = false;
   row.classList.add("dragging");
   try { row.setPointerCapture(ev.pointerId); } catch (err){}
 
-  const clear = () => document.querySelectorAll(".crow").forEach(r =>
-    r.classList.remove("drop-before","drop-after"));
+  const clear = () => {
+    document.querySelectorAll(".crow").forEach(r => r.classList.remove("drop-before","drop-after"));
+    document.querySelectorAll(".sec").forEach(s => s.classList.remove("drop-into"));
+  };
 
   const move = e => {
     e.preventDefault();
@@ -1481,10 +1729,17 @@ function startTouchDrag(row, si, ci, ev){
     const hit = under && under.closest(".crow");
     clear();
     target = (hit && hit !== row) ? hit : null;
+    targetSec = null;
     if (target){
       const r = target.getBoundingClientRect();
       after = e.clientY >= r.top + r.height / 2;
       target.classList.add(after ? "drop-after" : "drop-before");
+    } else {
+      const sec = under && under.closest(".sec");
+      if (sec && sec.dataset.si !== undefined){
+        targetSec = sec;
+        sec.classList.add("drop-into");
+      }
     }
     /* keep the list moving when the finger reaches the top or bottom of the screen */
     if (e.clientY < 70) scrollBy(0, -14);
@@ -1497,6 +1752,7 @@ function startTouchDrag(row, si, ci, ev){
     row.classList.remove("dragging");
     clear();
     if (target) moveCredit(src, +target.dataset.si, +target.dataset.ci, after);
+    else if (targetSec) moveCredit(src, +targetSec.dataset.si, -1, false);
   };
   addEventListener("pointermove", move, {passive:false});
   addEventListener("pointerup", end);
@@ -1539,6 +1795,7 @@ function creditRow(s, si, c, ci){
   const pinBtn = el("button", {class:"ico"+(c.pin?" on":""), "aria-pressed":c.pin?"true":"false",
     title:"Pin — never suggest cutting this",
     onclick:() => {
+      pushHistory();
       c.pin = !c.pin;
       row.classList.toggle("pin", c.pin);
       pinBtn.classList.toggle("on", c.pin);
@@ -1548,6 +1805,7 @@ function creditRow(s, si, c, ci){
   const offBtn = el("button", {class:"ico"+(c.off?"":" on"), "aria-pressed":c.off?"true":"false",
     title:c.off?"Show on the resume":"Hide from the resume",
     onclick:() => {
+      pushHistory();
       c.off = !c.off;
       row.classList.toggle("off", c.off);
       offBtn.classList.toggle("on", !c.off);
@@ -1560,7 +1818,12 @@ function creditRow(s, si, c, ci){
     }}, [c.off ? "○" : "●"]);
   row.append(pinBtn, offBtn);
   row.append(el("button", {class:"ico del", title:"Delete",
-    onclick:() => { s.credits.splice(ci,1); renderEditor(); layout(); }}, ["✕"]));
+    onclick:() => {
+      pushHistory();
+      const removed = s.credits.splice(ci, 1)[0];
+      renderEditor(); layout();
+      showToast("Deleted “" + (removed.p || "credit") + "”", true);
+    }}, ["✕"]));
 
   row.addEventListener("dragstart", e => {
     dragSrc = {si:si, ci:ci}; e.dataTransfer.effectAllowed = "move";
@@ -1576,7 +1839,8 @@ function creditRow(s, si, c, ci){
   row.addEventListener("dragleave", () => row.classList.remove("drop-before","drop-after"));
   /* a real drag ends here rather than in pointerup, so disarm in both places */
   row.addEventListener("dragend", () => { row.draggable = false; dragSrc = null;
-    document.querySelectorAll(".crow").forEach(r => r.classList.remove("drop-before","drop-after")); });
+    document.querySelectorAll(".crow").forEach(r => r.classList.remove("drop-before","drop-after"));
+    document.querySelectorAll(".sec").forEach(s => s.classList.remove("drop-into")); });
   row.addEventListener("drop", e => {
     e.preventDefault();
     const after = row.classList.contains("drop-after");
@@ -1604,17 +1868,24 @@ function renderEditor(){
     row.append(el("button", {class:"ico", title:"Move up",
       onclick:() => { if(i){ S.contact.splice(i-1,0,S.contact.splice(i,1)[0]); renderEditor(); layout(); } }}, ["↑"]));
     row.append(el("button", {class:"ico del", title:"Delete",
-      onclick:() => { S.contact.splice(i,1); renderEditor(); layout(); }}, ["✕"]));
+      onclick:() => { pushHistory(); S.contact.splice(i,1); renderEditor(); layout(); }}, ["✕"]));
     ct.append(row);
   });
 
   const host = $("#ed-sections"); host.innerHTML = "";
   if (!S.sections.length){
     const b = el("div", {class:"blank"});
-    b.append(el("p", {}, ["No resume loaded. Bring one in, or start typing a blank one."]));
+    b.append(el("p", {}, ["No resume loaded. Bring one in, load a sample, or start typing a blank one."]));
     const row = el("div", {class:"row"});
     row.append(el("button", {onclick:() => $("#file").click()}, ["Import HTML…"]));
     row.append(el("button", {class:"alt", onclick:() => {
+      pushHistory();
+      S = normalize(SAMPLE_RESUME);
+      syncOpts(); renderEditor(); layout();
+      showToast("Loaded sample resume", true);
+    }}, ["Load sample resume"]));
+    row.append(el("button", {class:"alt", onclick:() => {
+      pushHistory();
       if (!S.contact.length) S.contact = [{text:"",link:""},{text:"",link:""},{text:"",link:""}];
       S.sections = BLANK_SECTIONS.map(n => ({name:n, credits:[{p:"",r:"",c:"",off:false,pin:false}]}));
       renderEditor(); layout(); $("#f-name").focus();
@@ -1624,20 +1895,42 @@ function renderEditor(){
   }
   S.sections.forEach((s, si) => {
     const box = el("div", {class:"sec"});
+    box.dataset.si = si;
+    box.addEventListener("dragover", e => {
+      if (!dragSrc || e.target.closest(".crow")) return;
+      e.preventDefault();
+      box.classList.add("drop-into");
+    });
+    box.addEventListener("dragleave", e => {
+      if (!box.contains(e.relatedTarget)) box.classList.remove("drop-into");
+    });
+    box.addEventListener("drop", e => {
+      if (!dragSrc || e.target.closest(".crow")) return;
+      e.preventDefault();
+      box.classList.remove("drop-into");
+      const src = dragSrc; dragSrc = null;
+      moveCredit(src, si, -1, false);
+    });
     const head = el("header");
     head.append(bind(el("input", {class:"in", placeholder:"SECTION NAME"}), s, "name"));
     head.append(el("span", {class:"count"}, [s.credits.filter(c=>!c.off).length + " shown"]));
     head.append(el("button", {class:"ico", title:"Move section up",
-      onclick:() => { if(si){ S.sections.splice(si-1,0,S.sections.splice(si,1)[0]); renderEditor(); layout(); } }}, ["↑"]));
+      onclick:() => { if(si){ pushHistory(); S.sections.splice(si-1,0,S.sections.splice(si,1)[0]); renderEditor(); layout(); } }}, ["↑"]));
     head.append(el("button", {class:"ico", title:"Move section down",
-      onclick:() => { if(si<S.sections.length-1){ S.sections.splice(si+1,0,S.sections.splice(si,1)[0]); renderEditor(); layout(); } }}, ["↓"]));
+      onclick:() => { if(si<S.sections.length-1){ pushHistory(); S.sections.splice(si+1,0,S.sections.splice(si,1)[0]); renderEditor(); layout(); } }}, ["↓"]));
     head.append(el("button", {class:"ico del", title:"Delete section",
-      onclick:() => { if(confirm('Delete the whole "'+s.name+'" section?')){ S.sections.splice(si,1); renderEditor(); layout(); } }}, ["✕"]));
+      onclick:() => {
+        pushHistory();
+        const removed = S.sections.splice(si,1)[0];
+        renderEditor(); layout();
+        showToast("Deleted section “" + (removed.name || "Untitled") + "”", true);
+      }}, ["✕"]));
     box.append(head);
 
     const body = el("div", {class:"body"});
     /* newest work goes to the top of its section, so the button sits there too */
     body.append(el("button", {class:"addrow top", onclick:() => {
+      pushHistory();
       s.credits.unshift({p:"", r:S.role, c:"", off:false, pin:false});
       renderEditor(); layout();
       /* renderEditor rebuilt the tree — reach for the new row in the live DOM */
@@ -1649,6 +1942,7 @@ function renderEditor(){
     box.append(body);
     host.append(box);
   });
+  renderViews();
   if (scrollY !== y) scrollTo(0, y);
 }
 
@@ -1665,35 +1959,26 @@ function measureStick(){
 
 let previewScale = 1, zoomMode = "fit";
 function scalePreview(){
+  const pm = paperMetrics();
   const host = $("#pvhost"), w = host.clientWidth;
   let k = 1;
   if (zoomMode === "fit"){
-    k = Math.min(1, (w - 28) / PAGE_W);
-    /* Below 1080px the columns stack and scroll normally (see the layout media
-       query), so there's no "above the fold" to fit into — width is all that
-       matters there, same as before. Above it, .right is sticky and capped to
-       the viewport, so width alone let the sheet render taller than the window
-       has room for: "fit" still needed a scroll to reach the bottom of a page
-       that was supposedly fit already. Shrink for the viewport's height too,
-       accounting for the usage hint that sits right below this pane in the
-       same column — or the sheet would "fit" only to push that text off screen. */
+    k = Math.min(1, (w - 28) / pm.w);
     if (matchMedia("(min-width:1081px)").matches){
       const hint = document.querySelector(".right .hint");
       const reserve = hint ? hint.getBoundingClientRect().height + 14 : 0;
       const room = innerHeight - host.getBoundingClientRect().top - 24 - reserve;
-      k = Math.max(0.3, Math.min(k, (room - 28) / PAGE_H));
+      k = Math.max(0.3, Math.min(k, (room - 28) / pm.h));
     }
   }
-  const x = Math.max(14, (w - PAGE_W * k) / 2);
+  const x = Math.max(14, (w - pm.w * k) / 2);
   previewScale = k;
   $("#pagewrap").style.transform = "translate(" + x.toFixed(1) + "px,14px) scale(" + k.toFixed(4) + ")";
-  const full = Math.round(PAGE_H * k + 28);
+  const full = Math.round(pm.h * k + 28);
   if (zoomMode === "fit"){
     host.style.overflow = "hidden";
     host.style.height = full + "px";
   } else {
-    /* at 100% the sheet is deliberately larger than its box — the box scrolls,
-       and is capped to what is left of the viewport below it */
     host.style.overflow = "auto";
     const room = Math.round(innerHeight - host.getBoundingClientRect().top - 24);
     host.style.height = Math.max(320, Math.min(full, room)) + "px";
@@ -1737,7 +2022,7 @@ function placeGrabs(){
   const legend = page.querySelector(".legend");
   const c = lastCols;
   if (!legend || !c) return;
-  const top = legend.offsetTop, height = (PAGE_H - PAD_Y) - top;
+  const top = legend.offsetTop, height = (paperMetrics().h - PAD_Y) - top;
   [[$("#grab1"), c.c1], [$("#grab2"), c.c1 + c.c2]].forEach(([g, x]) => {
     g.style.left = (PAD_X + x).toFixed(1) + "px";
     g.style.top = top + "px";
@@ -1774,11 +2059,13 @@ function startColDrag(which, ev){
     removeEventListener("pointerup", end);
     removeEventListener("pointercancel", end);
     /* commit as percentages, drop out of auto columns, then refit properly */
+    pushHistory();
+    const totalW = paperMetrics().total;
     S.opts.autoCols = false;
     $("#o-cols").checked = false;
-    S.opts.c1 = lastCols.c1 / TOTAL * 100;
-    S.opts.c2 = lastCols.c2 / TOTAL * 100;
-    S.opts.c3 = lastCols.c3 / TOTAL * 100;
+    S.opts.c1 = lastCols.c1 / totalW * 100;
+    S.opts.c2 = lastCols.c2 / totalW * 100;
+    S.opts.c3 = lastCols.c3 / totalW * 100;
     layout();
   };
   addEventListener("pointermove", move);
@@ -1818,16 +2105,100 @@ function extractResume(text){
 }
 
 /* The data block is meant to stay hand-editable, so shapes JSON rejects — single
-   quotes, unquoted keys, a trailing comma — are worth accepting. Executable syntax
-   is not: an imported file is untrusted, and Function() would run whatever it found
-   there. Blank out the strings, then refuse anything left that could call, assign
-   or template its way into running code. */
+   quotes, unquoted keys, comments, trailing commas — are accepted by a pure
+   recursive-descent parser with zero Function()/eval(), so untrusted imports can
+   never execute code and strict CSP headers never break. */
 function parseLiteral(lit){
   try { return JSON.parse(lit); } catch (e){}
-  const bare = lit.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
-  if (/[()`;=]|\b(?:function|new|class|import|await|yield)\b/.test(bare))
-    throw new Error("That file's resume block contains code, not just data — refusing to run it.");
-  return Function("return (" + lit + ")")();
+  const s = String(lit || "");
+  let i = 0;
+  const bad = () => { throw new Error("That file's resume block contains code, not just data — refusing to run it."); };
+  function skip(){
+    while (i < s.length){
+      const c = s[i];
+      if (c === " " || c === "\t" || c === "\n" || c === "\r"){ i++; continue; }
+      if (c === "/" && s[i+1] === "/"){ i += 2; while (i < s.length && s[i] !== "\n") i++; continue; }
+      if (c === "/" && s[i+1] === "*"){ i += 2; const e = s.indexOf("*/", i); if (e < 0) bad(); i = e + 2; continue; }
+      break;
+    }
+  }
+  function str(){
+    const q = s[i++]; let out = "";
+    while (i < s.length){
+      const c = s[i++];
+      if (c === q) return out;
+      if (c === "\\"){
+        if (i >= s.length) bad();
+        const e = s[i++];
+        if (e === "n") out += "\n";
+        else if (e === "r") out += "\r";
+        else if (e === "t") out += "\t";
+        else if (e === "b") out += "\b";
+        else if (e === "f") out += "\f";
+        else if (e === "u"){ const h = s.slice(i, i+4); if (!/^[0-9a-fA-F]{4}$/.test(h)) bad(); out += String.fromCharCode(parseInt(h, 16)); i += 4; }
+        else if (e === "x"){ const h = s.slice(i, i+2); if (!/^[0-9a-fA-F]{2}$/.test(h)) bad(); out += String.fromCharCode(parseInt(h, 16)); i += 2; }
+        else out += e;
+      } else out += c;
+    }
+    bad();
+  }
+  function val(){
+    skip();
+    if (i >= s.length) bad();
+    const c = s[i];
+    if (c === "{") return obj();
+    if (c === "[") return arr();
+    if (c === '"' || c === "'") return str();
+    if (c === "-" || c === "+" || (c >= "0" && c <= "9") || c === "."){
+      const m = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(s.slice(i));
+      if (!m) bad();
+      i += m[0].length;
+      return Number(m[0]);
+    }
+    if (s.startsWith("true", i) && !/[\w$]/.test(s[i+4]||"")){ i += 4; return true; }
+    if (s.startsWith("false", i) && !/[\w$]/.test(s[i+5]||"")){ i += 5; return false; }
+    if (s.startsWith("null", i) && !/[\w$]/.test(s[i+4]||"")){ i += 4; return null; }
+    bad();
+  }
+  function arr(){
+    i++; const out = [];
+    for (;;){
+      skip();
+      if (s[i] === "]"){ i++; return out; }
+      out.push(val());
+      skip();
+      if (s[i] === ","){ i++; continue; }
+      if (s[i] === "]"){ i++; return out; }
+      bad();
+    }
+  }
+  function obj(){
+    i++; const out = Object.create(null);
+    for (;;){
+      skip();
+      if (s[i] === "}"){ i++; return Object.assign({}, out); }
+      let k;
+      if (s[i] === '"' || s[i] === "'") k = str();
+      else {
+        const m = /^[A-Za-z_$][A-Za-z0-9_$]*/.exec(s.slice(i));
+        if (!m) bad();
+        k = m[0]; i += k.length;
+      }
+      skip();
+      if (s[i] !== ":") bad();
+      i++;
+      const v = val();
+      if (k !== "__proto__" && k !== "constructor" && k !== "prototype") out[k] = v;
+      skip();
+      if (s[i] === ","){ i++; continue; }
+      if (s[i] === "}"){ i++; return Object.assign({}, out); }
+      bad();
+    }
+  }
+  const res = val();
+  skip();
+  if (i !== s.length) bad();
+  return res;
 }
 
 /* =========================================================
@@ -1847,6 +2218,20 @@ function applyTheme(){
   $("#pvhost").style.background = p.surround;
   /* printing a dark sheet needs background graphics on, which is off by default */
   $("#t-darkwarn").classList.toggle("show", luma(S.theme.paper) < 0.55);
+  const cw = $("#t-contrastwarn");
+  if (cw){
+    const textCR = contrast(S.theme.paper, S.theme.ink);
+    const accCR = contrast(S.theme.paper, S.theme.accent);
+    if (textCR < 4.5){
+      cw.textContent = "Low text contrast (" + textCR.toFixed(1) + ":1) — aim for at least 4.5:1 so printed credits stay legible.";
+      cw.classList.add("show");
+    } else if (accCR < 3.0){
+      cw.textContent = "Low accent contrast (" + accCR.toFixed(1) + ":1) — section headings may print faint.";
+      cw.classList.add("show");
+    } else {
+      cw.classList.remove("show");
+    }
+  }
 }
 
 /* A preset only sets values — nothing is locked, so any swatch can be changed after. */
@@ -1881,6 +2266,8 @@ function renderDesign(){
   $("#t-div").checked = S.theme.dividers;
   $("#t-keyline").querySelectorAll("button").forEach(b =>
     b.classList.toggle("on", +b.dataset.v === S.theme.keyline));
+  $("#t-paper-size").querySelectorAll("button").forEach(b =>
+    b.classList.toggle("on", b.dataset.v === S.opts.paper));
 }
 
 [["#t-paper","paper"], ["#t-ink","ink"], ["#t-accent","accent"]].forEach(([sel, key]) => {
@@ -1889,6 +2276,12 @@ function renderDesign(){
 $("#t-keyline").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   S.theme.keyline = +b.dataset.v; renderDesign(); layout();
+});
+$("#t-paper-size").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  pushHistory();
+  S.opts.paper = b.dataset.v === "a4" ? "a4" : "letter";
+  renderDesign(); layout();
 });
 $("#t-div").onchange = e => { S.theme.dividers = e.target.checked; renderDesign(); layout(); };
 
@@ -1905,22 +2298,57 @@ function renderLogo(){
 }
 
 $("#b-logo").onclick = () => $("#logofile").click();
-$("#b-logo-clear").onclick = () => { S.logo = ""; renderLogo(); layout(); };
+$("#b-logo-clear").onclick = () => { pushHistory(); S.logo = ""; renderLogo(); layout(); };
 $("#logofile").onchange = e => {
   const f = e.target.files[0];
   e.target.value = "";
   if (!f) return;
   if (!/^image\//.test(f.type)){ alert("That is not an image file."); return; }
-  if (f.size > LOGO_MAX){
-    alert("That image is " + Math.round(f.size/1024) + "KB. The logo prints 15px tall, so " +
-          "anything over 512KB is wasted weight and will not fit in the browser's saved state — " +
-          "export a smaller PNG or an SVG.");
+  const isSvg = /svg/i.test(f.type) || /\.svg$/i.test(f.name);
+  const acceptDataUrl = url => {
+    if (url.length > LOGO_MAX * 1.4){
+      alert("That image is still too large after resizing — try a simpler PNG or SVG.");
+      return;
+    }
+    pushHistory();
+    S.logo = url; renderLogo(); layout();
+  };
+  if (isSvg){
+    if (f.size > LOGO_MAX){
+      alert("That SVG is " + Math.round(f.size/1024) + "KB (limit 512KB). Simplify it before uploading.");
+      return;
+    }
+    const rd = new FileReader();
+    rd.onload = () => acceptDataUrl(String(rd.result));
+    rd.onerror = () => alert("Could not read that image.");
+    rd.readAsDataURL(f);
     return;
   }
-  const rd = new FileReader();
-  rd.onload = () => { S.logo = String(rd.result); renderLogo(); layout(); };
-  rd.onerror = () => alert("Could not read that image.");
-  rd.readAsDataURL(f);
+  /* Raster images (PNG/JPG/WebP) print 15px tall, so auto-downscale tall or
+     heavy files to 120px tall (~8x print density) right in the browser. */
+  const blobUrl = URL.createObjectURL(f);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(blobUrl);
+    const maxH = 120, maxW = 1200;
+    if (img.naturalHeight <= maxH && img.naturalWidth <= maxW && f.size <= 100 * 1024){
+      const rd = new FileReader();
+      rd.onload = () => acceptDataUrl(String(rd.result));
+      rd.readAsDataURL(f);
+      return;
+    }
+    const scale = Math.min(maxH / img.naturalHeight, maxW / img.naturalWidth, 1);
+    const cw = Math.max(1, Math.round(img.naturalWidth * scale));
+    const ch = Math.max(1, Math.round(img.naturalHeight * scale));
+    const cv = document.createElement("canvas");
+    cv.width = cw; cv.height = ch;
+    cv.getContext("2d").drawImage(img, 0, 0, cw, ch);
+    let url = cv.toDataURL("image/png");
+    if (url.length > LOGO_MAX * 1.4) url = cv.toDataURL("image/jpeg", 0.88);
+    acceptDataUrl(url);
+  };
+  img.onerror = () => { URL.revokeObjectURL(blobUrl); alert("Could not read that image."); };
+  img.src = blobUrl;
 };
 
 /* Pull the lockup image out of an imported file so it travels with the resume. */
@@ -1951,6 +2379,7 @@ $("#file").onchange = e => {
       const txt = String(rd.result);
       const isJson = !!f.name.match(/\.json$/i);
       const data = isJson ? JSON.parse(txt) : extractResume(txt);
+      pushHistory();
       S = normalize(data);
       /* Exports from here carry the logo inside the data. Older exports and the
          original artifact bundle only have it as an <img>, so dig it out of the
@@ -1967,6 +2396,7 @@ $("#file").onchange = e => {
 };
 
 function buildExport(){
+  const pm = paperMetrics();
   const fs = parseFloat(page.style.getPropertyValue("--fs"));
   const lh = parseFloat(page.style.getPropertyValue("--lh"));
   const secfs = parseFloat(page.style.getPropertyValue("--secfs"));
@@ -1974,7 +2404,7 @@ function buildExport(){
   const legmt = parseFloat(page.style.getPropertyValue("--legmt"));
   const c = lastCols || manualCols();
   const P = palette(S.theme);
-  const pct = v => (v / TOTAL * 100).toFixed(3) + "%";
+  const pct = v => (v / pm.total * 100).toFixed(3) + "%";
   const data = {
     name:S.name, company:S.company, role:S.role, union:S.union, logo:S.logo,
     contact:S.contact.map(x => x.link ? {text:x.text, link:x.link} : {text:x.text}),
@@ -1985,8 +2415,11 @@ function buildExport(){
         x.off ? {off:true} : null, x.pin ? {pin:true} : null))}))
         .filter(s => s.credits.length),
     theme:S.theme,      /* so re-importing brings the look back, not just the words */
-    opts:{autoFit:S.opts.autoFit, autoCols:S.opts.autoCols, target:S.opts.target}
+    opts:{autoFit:S.opts.autoFit, autoCols:S.opts.autoCols, target:S.opts.target,
+          density:S.opts.density, c1:S.opts.c1, c2:S.opts.c2, c3:S.opts.c3,
+          paper:pm.key}
   };
+  if (S.views && S.views.length) data.views = S.views;
   return [
 '<!DOCTYPE html>',
 '<html lang="en"><head>',
@@ -1999,7 +2432,7 @@ function buildExport(){
 '    -webkit-print-color-adjust:exact;print-color-adjust:exact}',
   /* Everything the sheet needs, carried on the sheet itself: the palette, the
      fitted type and the fitted columns. The rules under it are the app's own. */
-'  #page{width:816px;height:1056px;margin:40px auto;padding:40px 48px;overflow:hidden;',
+'  #page{width:' + pm.w + 'px;height:' + pm.h + 'px;margin:40px auto;padding:40px 48px;overflow:hidden;',
 '    background:var(--paper);color:var(--body);box-shadow:0 18px 50px rgba(0,0,0,.45);',
 '    --paper:' + P.paper + ';--ink:' + P.ink + ';--body:' + P.body + ';--soft:' + P.soft + ';',
 '    --faint:' + P.faint + ';--rule:' + P.rule + ';--accent:' + S.theme.accent + ';',
@@ -2008,7 +2441,7 @@ function buildExport(){
 '    --secmt:' + secmt.toFixed(1) + 'px;--legmt:' + legmt.toFixed(1) + 'px;',
 '    --c1:' + pct(c.c1) + ';--c2:' + pct(c.c2) + ';--c3:' + pct(c.c3) + '}',
 sheetRules(),
-'  @page{size:8.5in 11in;margin:0}',
+'  @page{size:' + pm.css + ';margin:0}',
 '  @media print{body{background:none}#page{margin:0;box-shadow:none}',
 '    #page tr.over td,#page tr.wrap2 td{background:none!important}}',
 '  @media (max-width:900px){body{background:' + P.paper + '}',
@@ -2029,12 +2462,12 @@ sheetRules(),
 "const sheetHTML = " + sheetHTML.toString().replace(/<\//g, "<\\/") + ";",
 'document.getElementById("page").innerHTML = sheetHTML(RESUME);',
 '',
-'/* the sheet is 816px wide; on a narrow screen scale it down rather than clip it */',
+'/* on a narrow screen scale the sheet down rather than clip it */',
 'function fitViewport(){',
 '  const p = document.getElementById("page");',
-'  const k = Math.min(1, document.documentElement.clientWidth / 816);',
+'  const k = Math.min(1, document.documentElement.clientWidth / ' + pm.w + ');',
 '  p.style.transform = k < 1 ? "scale(" + k.toFixed(4) + ")" : "";',
-'  document.body.style.height = k < 1 ? Math.ceil(1056 * k) + "px" : "";',
+'  document.body.style.height = k < 1 ? Math.ceil(' + pm.h + ' * k) + "px" : "";',
 '}',
 'addEventListener("resize", fitViewport);',
 'addEventListener("load", () => {',
@@ -2100,7 +2533,125 @@ addEventListener("beforeprint", () => {
 addEventListener("afterprint", () => { document.title = appTitle; });
 $("#b-clear").onclick = () => {
   if (!confirm("Clear the resume in the editor and start empty?\n\nExport first if you want to keep it.")) return;
+  pushHistory();
   S = normalize(SEED); syncOpts(); renderEditor(); layout();
+  showToast("Cleared resume", true);
+};
+$("#b-undo").onclick = undo;
+$("#b-redo").onclick = redo;
+$("#toast-undo").onclick = undo;
+addEventListener("keydown", e => {
+  if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  const k = e.key.toLowerCase();
+  if (k === "z" && !e.shiftKey){ e.preventDefault(); undo(); }
+  else if ((k === "z" && e.shiftKey) || k === "y"){ e.preventDefault(); redo(); }
+});
+
+/* ---------- saved views ---------- */
+function creditKey(secName, c){
+  return [secName, c.p, c.r].map(x => String(x||"").trim().toLowerCase()).join("|");
+}
+function renderViews(){
+  const sel = $("#v-select"), del = $("#v-del");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All / Current</option>';
+  (S.views || []).forEach((v, i) => {
+    sel.append(el("option", {value:String(i)}, [v.name]));
+  });
+  sel.value = cur && S.views[+cur] ? cur : "";
+  del.disabled = sel.value === "";
+}
+$("#v-select").onchange = e => {
+  const idx = e.target.value;
+  $("#v-del").disabled = idx === "";
+  if (idx === "") return;
+  const v = S.views[+idx];
+  if (!v) return;
+  pushHistory();
+  const offSet = new Set(v.off || []);
+  S.sections.forEach(s => s.credits.forEach(c => { c.off = offSet.has(creditKey(s.name, c)); }));
+  if (v.role) S.role = v.role;
+  syncOpts(); renderEditor(); layout();
+  $("#v-select").value = idx;
+  $("#v-del").disabled = false;
+  showToast("Switched to view “" + v.name + "”", true);
+};
+$("#v-save").onclick = () => {
+  const name = prompt("Name this view (e.g. Narrative, Commercial, Boom Op):");
+  if (!name || !name.trim()) return;
+  pushHistory();
+  const off = [];
+  S.sections.forEach(s => s.credits.forEach(c => { if (c.off) off.push(creditKey(s.name, c)); }));
+  const clean = name.trim();
+  const existing = S.views.findIndex(v => v.name.toLowerCase() === clean.toLowerCase());
+  const entry = {name:clean, role:S.role, off:off};
+  if (existing >= 0) S.views[existing] = entry; else S.views.push(entry);
+  renderViews();
+  $("#v-select").value = String(existing >= 0 ? existing : S.views.length - 1);
+  $("#v-del").disabled = false;
+  save();
+  showToast("Saved view “" + clean + "”", true);
+};
+$("#v-del").onclick = () => {
+  const idx = $("#v-select").value;
+  if (idx === "" || !S.views[+idx]) return;
+  pushHistory();
+  const removed = S.views.splice(+idx, 1)[0];
+  renderViews(); save();
+  showToast("Deleted view “" + removed.name + "”", true);
+};
+
+/* ---------- bulk paste credits ---------- */
+function parseCreditLines(text, defaultRole){
+  const role = String(defaultRole || "").trim();
+  return String(text || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    let parts;
+    if (line.indexOf("\t") >= 0) parts = line.split("\t");
+    else if (line.indexOf("|") >= 0) parts = line.split("|");
+    else if (/\s+[—–-]{1,2}\s+/.test(line)) parts = line.split(/\s+[—–-]{1,2}\s+/);
+    else parts = [line];
+    parts = parts.map(x => x.trim());
+    if (parts.length >= 3) return {p:parts[0], r:parts[1], c:parts.slice(2).join(" / "), off:false, pin:false};
+    if (parts.length === 2) return {p:parts[0], r:role, c:parts[1], off:false, pin:false};
+    return {p:parts[0], r:role, c:"", off:false, pin:false};
+  }).filter(c => c.p);
+}
+function openPasteDialog(){
+  const dlg = $("#paste-dlg"), sel = $("#paste-sec"), ta = $("#paste-text");
+  sel.innerHTML = "";
+  if (!S.sections.length){
+    sel.append(el("option", {value:"-1"}, ["FEATURE FILMS (new section)"]));
+  } else {
+    S.sections.forEach((s, i) => sel.append(el("option", {value:String(i)}, [s.name || "Untitled section"])));
+  }
+  ta.value = "";
+  $("#paste-count").textContent = "0 credits detected";
+  dlg.showModal();
+  ta.focus();
+}
+$("#b-paste").onclick = openPasteDialog;
+$("#paste-close").onclick = () => $("#paste-dlg").close();
+$("#paste-cancel").onclick = () => $("#paste-dlg").close();
+$("#paste-text").oninput = () => {
+  const n = parseCreditLines($("#paste-text").value, S.role).length;
+  $("#paste-count").textContent = n + " credit" + (n === 1 ? "" : "s") + " detected";
+};
+$("#paste-ok").onclick = () => {
+  const items = parseCreditLines($("#paste-text").value, S.role);
+  if (!items.length){ $("#paste-dlg").close(); return; }
+  pushHistory();
+  let si = +$("#paste-sec").value;
+  if (si < 0 || !S.sections[si]){
+    S.sections.push({name:"FEATURE FILMS", credits:[]});
+    si = S.sections.length - 1;
+  }
+  S.sections[si].credits.unshift(...items);
+  $("#paste-dlg").close();
+  renderEditor(); layout();
+  showToast("Added " + items.length + " credit" + (items.length === 1 ? "" : "s"), true);
 };
 
 /* =========================================================
@@ -2131,11 +2682,11 @@ $("#o-marks").onchange = e => { S.opts.marks    = e.target.checked; layout(); };
 ["name","company","role","union"].forEach(k => {
   $("#f-" + k).addEventListener("input", e => { S[k] = e.target.value; setSubtitle(); layoutSoon(); });
 });
-$("#add-contact").onclick = () => { S.contact.push({text:"", link:""}); renderEditor(); layout(); };
-$("#add-section").onclick = () => { S.sections.push({name:"NEW SECTION", credits:[]}); renderEditor(); layout(); };
+$("#add-contact").onclick = () => { pushHistory(); S.contact.push({text:"", link:""}); renderEditor(); layout(); };
+$("#add-section").onclick = () => { pushHistory(); S.sections.push({name:"NEW SECTION", credits:[]}); renderEditor(); layout(); };
 
 /* ---------- go ---------- */
-measureStick(); syncOpts(); renderEditor(); layout(); setTab("edit");
+measureStick(); syncOpts(); renderEditor(); layout(); setTab("edit"); syncHistoryBtns();
 </script>
 </body>
 </html>
